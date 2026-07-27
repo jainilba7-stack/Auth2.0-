@@ -1,75 +1,19 @@
-import mongoose, { Schema } from "mongoose";
-import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
-const userSchema = new Schema({
-    fullname: {
-        type: String,
-        trim: true,
-        required: true
-    },
-    username: {
-        type: String,
-        trim: true,
-        required: true,
-        unique: true,
-        lowercase: true
-    },
-    email: {
-        type: String,
-        trim: true,
-        required: true,
-        unique: true,
-        lowercase: true
-    },
-    password: {
-        type: String,
-        required: true,
+import { ApiError } from "../utils/ApiError.js"
+import { asynchandler } from "../utils/asynchandler.js"
+import { User } from "../models/user.model.js"
+import jwt from "jsonwebtoken"
 
-    },
-    isVerified: {
-        type: Boolean,
-        default: false
-    },
-    otp: {
-        type: Number,
-        default: null
-    },
-    otpExpiry: {
-        type: Date,
-        default: null
-    },
-    refreshToken: {
-        type: String,
-        default: null
+const matchJwt = asynchandler(async (req, res, next) => {
+    const token = req.cookies.accessToken || req.header("Authorization")?.replace(/bearer\s+/i, "")
+    if (!token) {
+        throw new ApiError(404, "token not found")
     }
-}, { timestamps: true })
-userSchema.pre("save", async function () {
-    if (!this.isModified("password")) return;
-    this.password = await bcrypt.hash(this.password, 10)
+
+    const decodedToken = await jwt.verify(token, process.env.ACCESS_TOKEN_SECRET)
+    const user = await User.findById(decodedToken._id).select("-password -refreshToken")
+    if (!user) {
+        throw new ApiError(400, "user not found")
+    }
+    req.user = user
+    next()
 })
-
-userSchema.methods.isPasswordTrue = async function (password) {
-    await bcrypt.compare(this.password, password)
-}
-userSchema.methods.generateAccessToken = function () {
-    return jwt.sign({
-        _id: this._id,
-        email: this.email,
-        username: this.username
-    },
-        process.env.ACCESS_TOKEN_SECRET,
-        {
-            expiresIn: process.env.ACCESS_TOKEN_EXPIRY
-        })
-}
-userSchema.methods.generateRefreshToken = function () {
-    return jwt.sign({
-        _id: this._id,
-
-    },
-        process.env.REFRESH_TOKEN_SECRET,
-        {
-            expiresIn: process.env.REFRESH_TOKEN_EXPIRY
-        })
-}
-export const User = mongoose.model("User", userSchema)
