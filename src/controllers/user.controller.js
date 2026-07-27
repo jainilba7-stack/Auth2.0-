@@ -48,4 +48,53 @@ const createUser = asyncHandler(async (req, res) => {
     })
 })
 
-export { createUser }
+const verifyOtp = asyncHandler(async (req, res) => {
+    const { email, otp } = req.body
+    if (!email || !otp) {
+        return res.status(404).json({
+            succes: false,
+            message: "email and otp  both are required"
+        })
+    }
+    const user = await User.findOne({
+        email: email.toLowerCase()
+    })
+    if (!user) {
+        return res.status(410).json({
+            success: false,
+            message: "user iis not found"
+        })
+    }
+    if (user.isVerified) {
+        return res.status(405).json({
+            success: false,
+            message: "this user already verified tehir otp"
+        })
+    }
+
+    if (!user.otpExpiry || user.otpExpiry < new Date()) {
+        return res.status(404).json({
+            success: false,
+            message: "otp is expired"
+        })
+    }
+    if (user.otp !== Number(otp)) {
+        return res.status(406).json({
+            success: false,
+            message: "invalid otp"
+        })
+    }
+    user.isVerified = true,
+        user.otp = null,
+        user.otpExpiry = null
+
+    await user.save({ validateBeforeSave: false })
+    return res.status(200).json({
+        success: true,
+        message: "otp is verified successfully"
+    })
+})
+export {
+    createUser,
+    verifyOtp
+}
