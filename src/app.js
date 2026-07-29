@@ -8,7 +8,7 @@ app.use(cors({
     origin: "process.env.CORS",
     credentials: true
 }))
-import userRouter from "./routes/user.route.js"
+
 
 
 app.use(cookieParser())

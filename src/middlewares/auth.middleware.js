@@ -3,7 +3,7 @@ import { asynchandler } from "../utils/asynchandler.js"
 import { User } from "../models/user.model.js"
 import jwt from "jsonwebtoken"
 
-const matchJwt = asynchandler(async (req, res, next) => {
+export const jwtVerify = asynchandler(async (req, res, next) => {
     const token = req.cookies.accessToken || req.header("Authorization")?.replace(/bearer\s+/i, "")
     if (!token) {
         throw new ApiError(404, "token not found")

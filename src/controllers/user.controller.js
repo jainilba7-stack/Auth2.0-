@@ -1,7 +1,7 @@
 import { User } from "../models/user.model.js"
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { asyncHandler } from "../utils/asyncHandler.js";
+import { asynchandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js";
 import mongoose, { now } from "mongoose";
@@ -17,10 +17,14 @@ const generateAccessAndRefreshToken = async (userId) => {
         await user.save({ validateBeforeSave: false })
         return { accessToken, refreshToken }
     } catch (err) {
-        throw new ApiError(404, "the token is failed")
+        return res.status(400).json({
+            success: false,
+            message: "token failed "
+        })
     }
 }
-const createUser = asyncHandler(async (req, res) => {
+
+const createUser = asynchandler(async (req, res) => {
     const { fullname, username, email, password } = req.body
     if (!fullname || !username || !email || !password) {
         return res.status(400).json({
@@ -61,11 +65,11 @@ const createUser = asyncHandler(async (req, res) => {
     })
 })
 
-const verifyOtp = asyncHandler(async (req, res) => {
+const verifyOtp = asynchandler(async (req, res) => {
     const { email, otp } = req.body
     if (!email || !otp) {
         return res.status(404).json({
-            succes: false,
+            success: false,
             message: "email and otp  both are required"
         })
     }
@@ -108,7 +112,7 @@ const verifyOtp = asyncHandler(async (req, res) => {
     })
 })
 
-const loginUser = asyncHandler(async (req, res) => {
+const loginUser = asynchandler(async (req, res) => {
     const { email, password } = req.body
     if (!email || !password) {
         return res.status(404).json({
@@ -152,8 +156,102 @@ const loginUser = asyncHandler(async (req, res) => {
             },
             "user logged in successfully"))
 })
+
+const logOutUser = asynchandler(async (req, res) => {
+    await user.findByIdAndUpdate(
+        req.user._id, {
+        $set: {
+            refreshToken: true
+        }
+    },
+        { new: true }
+    )
+    const options = {
+        httpOnly: true,
+        secure: true
+    }
+    return res.status(200).clearCookie("accessToken", options).clearCookie("refreshToken", options).json({
+        success: true,
+        message: "user logout successfully"
+    })
+})
+
+const RefreshAccessToken = asynchandler(async (req, res) => {
+    const IRT = req.cookies.refreshToken || req.body.refreshToken
+
+    if (!IRT) {
+        return res.status(404).json({
+            success: false,
+            message: "token not found"
+        })
+    }
+    try {
+        const decodedToken = await jwtVerify(IRT, process.env.REFRESH_TOKEN_SECRET)
+        const user = await User.findById(decodedToken._id)
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "invalid refresh token"
+            })
+        }
+        if (IRT !== user.refreshToken) {
+            return res.status(404).json({
+                success: false,
+                message: "token is expired or used"
+            })
+        }
+        const { accessToken, newRefreshToken } = await generateAccessAndRefreshToken(user._id)
+        const options = {
+            httpOnly: true,
+            secure: true
+        }
+        return res.status(200).cookie("accessToken", accessToken, options).cookie("refreshToken", newRefreshToken, options
+
+        ).json({
+            accessToken: accessToken, refreshToken: newRefreshToken,
+            message: "access token is referszhed successfully"
+        })
+    } catch (error) {
+        return res.status(404).json({
+            success: false,
+            message: "refreshing access token is failed"
+        })
+
+    }
+})
+
+
+const forgotPassword = asynchandler(async (req, res) => {
+    const { email } = req.body
+    if (!email) {
+        return res.status(404).json({
+            success: false,
+            message: "email is required"
+        })
+    }
+    const user = await User.findOne({
+        email: email.toLowerCase()
+    })
+    if (!user) {
+        return res.status(400).json({
+            success: false,
+            message: "user not found"
+        })
+    }
+    const otp = Math.floor(100000 + Math.random() * 900000)
+    const otpIsExpirying = new Date(Date.now() + 10 * 60 * 1000)
+    await user.save({ validateBeforeSave: false })
+    await sendOtpEmail(user.email, otp)
+    return res.status(200).json({
+        success: true,
+        message: "otp send successfully"
+    })
+})
 export {
     createUser,
     verifyOtp,
-    loginUser
+    loginUser,
+    logOutUser,
+    RefreshAccessToken,
+    forgotPassword
 }
