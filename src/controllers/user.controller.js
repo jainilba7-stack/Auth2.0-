@@ -7,6 +7,19 @@ import { ApiResponse } from "../utils/ApiResponse.js";
 import mongoose, { now } from "mongoose";
 import { jwtVerify } from "../middlewares/auth.middleware.js";
 import { sendOtpEmail } from "../utils/sendMail.js";
+
+const generateAccessAndRefreshToken = async (userId) => {
+    try {
+        const user = await User.findById(userId)
+        const accessToken = user.generateAccessToken()
+        const refreshToken = user.generateRefreshToken()
+        user.refreshToken = refreshToken
+        await user.save({ validateBeforeSave: false })
+        return { accessToken, refreshToken }
+    } catch (err) {
+        throw new ApiError(404, "the token is failed")
+    }
+}
 const createUser = asyncHandler(async (req, res) => {
     const { fullname, username, email, password } = req.body
     if (!fullname || !username || !email || !password) {
@@ -94,7 +107,53 @@ const verifyOtp = asyncHandler(async (req, res) => {
         message: "otp is verified successfully"
     })
 })
+
+const loginUser = asyncHandler(async (req, res) => {
+    const { email, password } = req.body
+    if (!email || !password) {
+        return res.status(404).json({
+            success: false,
+            message: "all fields are required"
+        })
+    }
+    const user = await user.findOne({
+        $or: [{ email: email.toLowerCase() }]
+    })
+
+    if (!user) {
+        return res.status(400).json({
+            success: false,
+            message: "user not found"
+        })
+    }
+    if (!user.isVerified) {
+        return res.status(400).json({
+            success: false,
+            message: "verify your email first"
+        })
+    }
+    const isPasswordmatched = await isPasswordTrue(password)
+    if (!isPasswordmatched) {
+        return res.status(405).json({
+            success: false,
+            message: "please enter correcrt password"
+        })
+    }
+    const { accessToken, refreshToken } = await generateAccessAndRefreshToken(user._id)
+    const loggedinuser = await User.findById(user._id).select("-password -refreshToken")
+    const options = {
+        httpOnly: true,
+        secure: true
+    }
+    return res.status(200).cookie("accessToken", accessToken, options).cookie("refreshToken", refreshToken, options)
+        .json(new ApiResponse(200,
+            {
+                user: loggedinuser, accessToken: accessToken, refreshToken: refreshToken
+            },
+            "user logged in successfully"))
+})
 export {
     createUser,
-    verifyOtp
+    verifyOtp,
+    loginUser
 }
