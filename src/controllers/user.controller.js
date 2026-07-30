@@ -239,6 +239,7 @@ const forgotPassword = asynchandler(async (req, res) => {
         })
     }
     const otp = Math.floor(100000 + Math.random() * 900000)
+    user.otp = otp
     const otpIsExpirying = new Date(Date.now() + 10 * 60 * 1000)
     await user.save({ validateBeforeSave: false })
     await sendOtpEmail(user.email, otp)
@@ -247,11 +248,131 @@ const forgotPassword = asynchandler(async (req, res) => {
         message: "otp send successfully"
     })
 })
+
+const resetPassword = asynchandler(async (req, res) => {
+    const { email, otp, newPassword } = req.body
+    if (!otp || !email || !newPassword) {
+        return res.status(404).json({
+            success: false,
+            message: "all those fileds are required"
+        })
+    }
+    const user = await User.findOne({
+        email: email.toLowerCase()
+    })
+    if (!user) {
+        return res.status(404).json({
+            success: false,
+            message: "the user dosent exixt as this email or try again with correct email"
+        })
+    }
+
+    if (!user.otpExpiry || user.otpExpiry < new Date()) {
+        return res.status(404).json({
+            success: false,
+            message: "otp is expired"
+        })
+    }
+    if (user.otp !== Number(otp)) {
+        return res.status(406).json({
+            success: false,
+            message: "invalid otp"
+        })
+    }
+
+    user.password = newPassword
+    user.otp = null
+    user.otpExpiry = null
+    await user.save()
+
+    return res.status(200).json({
+        success: true,
+        message: "paswword reset successfully"
+    })
+
+})
+
+const changePassword = asynchandler(async (req, res) => {
+    const { oldPassword, newPassword } = req.body
+    if (!oldPassword || !newPassword) {
+        return res.status(404).json({
+            success: false,
+            message: "both fields are mandatory"
+        })
+    }
+    const user = await User.findById(req.user._id)
+    if (!user) {
+        return res.status(404).json({
+            success: false,
+            message: "the user dosent exixt as this email or try again with correct email"
+        })
+    }
+    const isPasswordValid = await isPasswordTrue(oldPassword)
+    if (!isPasswordValid) {
+        return res.status(404).json({
+            success: false,
+            message: "password didnt match reenter your password"
+        })
+    }
+    user.password = newPassword
+    await user.save
+    return res.status(200).json({
+        success: true,
+        message: "paswword changed successfully"
+    })
+
+})
+
+const getCurrentUser = asynchandler(async (req, res) => {
+    return res.status(200).json({
+        success: true,
+        message: "user fetched successfully",
+        data: req.user
+    })
+})
+const updateuser = asynchandler(async (req, res) => {
+    const { fullname, username } = req.body
+    if (!username || !fullname) {
+        return res.status(404).json({
+            success: false,
+            message: "both are required"
+        })
+    }
+    const existedUser = await User.findOne({
+        username: username.toLowerCase(),
+        _id: { $ne: req.user._id }
+    })
+
+    if (existedUser) {
+        return res.status(400).json({
+            success: false,
+            message: "user is already exist"
+        })
+    }
+    const updateUser = await User.findByIdAndUpdate(
+        req.user._id, {
+        $set: {
+            fullname,
+            username: username.toLowerCase()
+        },
+    }
+        , { new: true }).select("-password -refreshToken -otp -otpExpiry")
+    return res.status(200)
+        .json({
+            success: true,
+            message: "your full name and user name is updated successfully"
+        })
+
+})
 export {
     createUser,
     verifyOtp,
     loginUser,
     logOutUser,
     RefreshAccessToken,
-    forgotPassword
+    forgotPassword,
+    resetPassword,
+    getCurrentUser,
+    changePassword,
+    updateuser
 }
