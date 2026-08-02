@@ -1,12 +1,12 @@
 import { Router } from "express"
 import {
-    createUser, verifyOtp, loginUser, logOutUser, RefreshAccessToken, forgotPassword, getCurrentUser, resetPassword,
+    registerUser, verifyOtp, loginUser, logOutUser, RefreshAccessToken, forgotPassword, getCurrentUser, resetPassword,
     changePassword,
     updateuser
 } from "../controllers/user.controller.js"
 import { jwtVerify } from "../middlewares/auth.middleware.js"
 const router = Router()
-router.route("/register").post(createUser)
+router.route("/register").post(registerUser)
 router.route("/verify-otp").post(verifyOtp)
 router.route("/loggeingin").post(loginUser)
 router.route("/logout").post(jwtVerify, logOutUser)

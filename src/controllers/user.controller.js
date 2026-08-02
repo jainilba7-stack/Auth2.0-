@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import { asynchandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js";
-import mongoose, { now } from "mongoose";
+import mongoose, { Schema } from "mongoose";
 import { jwtVerify } from "../middlewares/auth.middleware.js";
 import { sendOtpEmail } from "../utils/sendMail.js";
 
@@ -23,47 +23,57 @@ const generateAccessAndRefreshToken = async (userId) => {
         })
     }
 }
+const registerUser = asynchandler(async (req, res) => {
+    const { username, email, password, fullname } = req.body
 
-const createUser = asynchandler(async (req, res) => {
-    const { fullname, username, email, password } = req.body
-    if (!fullname || !username || !email || !password) {
+    if (!username || !email || !password || !fullname) {
         return res.status(400).json({
             success: false,
             message: "all fields are required"
         })
     }
-    const registeredUser = await User.findOne({
+
+
+    const existedUser = await User.findOne({
         $or: [{ username: username.toLowerCase() }, { email: email.toLowerCase() }]
     })
-    if (registeredUser) {
-        return res.status(404, "this user is alreadyn done registeds")
-    }
-    const otp = Math.floor(100000 + Math.random() * 900000)
-    const otpIsExpirying = new Date(Date.now() + 10 * 60 * 1000)
-    const newUser = await User.create({
-        username: username.toLowerCase(),
-        email: email.toLowerCase(),
-        password,
-        otp,
-        otpIsExpirying,
-        fullname,
-        isVerified: false
-    })
-    if (!creatingUser) {
+    if (existedUser) {
         return res.status(400).json({
             success: false,
-            message: "user isfailed to creat"
+            message: "user already registered"
         })
     }
-    const newRgisterUser = await User.findById(user._id).select("-password -refreshToken")
-    await sendOtpEmail(newUser.email, otp)
+
+    const otp = Math.floor(100000 + Math.random() * 900000)
+    const otpExpiry = new Date(Date.now() + 10 * 60 * 1000)
+
+    const user = await User.create({
+        username: username.toLowerCase(),
+        email: email.toLowerCase(),
+
+        password,
+        fullname,
+        otp,
+        otpExpiry,
+        isVerified: false
+    })
+    if (!user) {
+        return res.status(400).json({
+            success: false,
+            message: "failed to registered user"
+        })
+    }
+    const createdUser = await User.findById(user._id).select("-password -refreshToken")
+    await sendOtpEmail(user.email, otp)
 
     return res.status(200).json({
         success: true,
-        message: "you are registerd succesffully but verify your email",
-        data: newRgisterUser
+        message: "you are registered , but please verify your email",
+        data: createdUser
     })
+
 })
+
 
 const verifyOtp = asynchandler(async (req, res) => {
     const { email, otp } = req.body
@@ -120,8 +130,8 @@ const loginUser = asynchandler(async (req, res) => {
             message: "all fields are required"
         })
     }
-    const user = await user.findOne({
-        $or: [{ email: email.toLowerCase() }]
+    const user = await User.findOne({
+        email: email.toLowerCase()
     })
 
     if (!user) {
@@ -136,7 +146,7 @@ const loginUser = asynchandler(async (req, res) => {
             message: "verify your email first"
         })
     }
-    const isPasswordmatched = await isPasswordTrue(password)
+    const isPasswordmatched = await user.isPasswordTrue(password)
     if (!isPasswordmatched) {
         return res.status(405).json({
             success: false,
@@ -238,14 +248,15 @@ const forgotPassword = asynchandler(async (req, res) => {
             message: "user not found"
         })
     }
-    const otp = Math.floor(100000 + Math.random() * 900000)
+    const otp = Math.floor(100000 + Math.random() * 900000);
     user.otp = otp
-    const otpIsExpirying = new Date(Date.now() + 10 * 60 * 1000)
+    user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000)
+
     await user.save({ validateBeforeSave: false })
     await sendOtpEmail(user.email, otp)
     return res.status(200).json({
         success: true,
-        message: "otp send successfully"
+        message: "otp send successfully "
     })
 })
 
@@ -266,6 +277,8 @@ const resetPassword = asynchandler(async (req, res) => {
             message: "the user dosent exixt as this email or try again with correct email"
         })
     }
+
+
 
     if (!user.otpExpiry || user.otpExpiry < new Date()) {
         return res.status(404).json({
@@ -307,7 +320,7 @@ const changePassword = asynchandler(async (req, res) => {
             message: "the user dosent exixt as this email or try again with correct email"
         })
     }
-    const isPasswordValid = await isPasswordTrue(oldPassword)
+    const isPasswordValid = await user.isPasswordTrue(oldPassword)
     if (!isPasswordValid) {
         return res.status(404).json({
             success: false,
@@ -365,7 +378,7 @@ const updateuser = asynchandler(async (req, res) => {
 
 })
 export {
-    createUser,
+    registerUser,
     verifyOtp,
     loginUser,
     logOutUser,

@@ -49,7 +49,7 @@ userSchema.pre("save", async function () {
 })
 
 userSchema.methods.isPasswordTrue = async function (password) {
-    await bcrypt.compare(this.password, password)
+    return await bcrypt.compare(password, this.password)
 }
 userSchema.methods.generateAccessToken = function () {
     return jwt.sign({
