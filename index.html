@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+
+<body>
+    <div class="container">
+        <h1 id="welcomeText">Welcome</h1>
+
+        <div class="profile-card">
+            <h2>User informations</h2>
+            <p>
+                <strong>Full name:</strong><span id="fullname"></span>
+            </p>
+            <p>
+                <strong>User name:</strong><span id="username"></span>
+            </p>
+            <p>
+                <strong>Email:</strong><span id="email"></span>
+            </p>
+        </div>
+        <button onclick="window.location.href='change-password.html'">change password</button>
+        <button onclick="window.location.href='update-profile.html'">update profile</button>
+        <button id="logoutBtn">logout</button>
+    </div>
+    <script src="./js/config.js"></script>
+    <script src="./js/dashboard.js"></script>
+</body>
+
+</html>

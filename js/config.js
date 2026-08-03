@@ -1,0 +1,1 @@
+const BASE_URL = "http://localhost:4000/ap/v1/user"
