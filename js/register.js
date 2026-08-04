@@ -43,7 +43,7 @@ registerForm.addEventListener("submit", async (e) => {
 
         if (response.ok) {
 
-            alert(`Registration Successful 🎉\n${data.message}`);
+            alert(`Registration Successful \n${data.message}`);
 
             localStorage.setItem("email", email);
 
