@@ -3,8 +3,8 @@ const verifyOtpForm = document.getElementById("verifyOtpForm")
 verifyOtpForm.addEventListener("submit", async (e) => {
     e.preventDefault()
 
-    const email = document.getElementById("email")
-    const otp = document.getElementById("otp")
+    const email = document.getElementById("email").value.trim()
+    const otp = document.getElementById("otp").value.trim()
 
     const button = verifyOtpForm.querySelector("button")
     button.disabled = true

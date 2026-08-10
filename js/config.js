@@ -1,1 +1,1 @@
-const BASE_URL = "http://localhost:4000/ap/v1/user"
+const BASE_URL = "http://localhost:3001/api/v1/user"
